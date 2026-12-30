@@ -17,6 +17,9 @@ package org.traccar.reports;
 
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
+import org.traccar.geofence.GeofenceGeometry;
+import org.traccar.geofence.GeofencePolygon;
+import org.traccar.geofence.GeofencePolyline;
 import org.traccar.helper.model.PositionUtil;
 import org.traccar.model.Device;
 import org.traccar.model.Geofence;
@@ -32,9 +35,11 @@ import org.traccar.storage.query.Request;
 import jakarta.inject.Inject;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.ParseException;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
+import java.util.List;
 import java.util.stream.Stream;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
@@ -135,11 +140,14 @@ public class KmlExportProvider {
                     writer.writeCharacters(point.getDescription());
                     writer.writeEndElement();
                 }
-                writer.writeStartElement("Point");
-                writer.writeStartElement("coordinates");
-                writer.writeCharacters(point.getLongitude() + "," + point.getLatitude());
-                writer.writeEndElement();
-                writer.writeEndElement();
+                String area = point.getArea();
+                if (area != null && area.startsWith("LINESTRING")) {
+                    writeLineGeometry(writer, point, area);
+                } else if (area != null && area.startsWith("POLYGON")) {
+                    writePolygonGeometry(writer, point, area);
+                } else {
+                    writePointGeometry(writer, point);
+                }
                 writer.writeEndElement();
             }
         }
@@ -148,6 +156,102 @@ public class KmlExportProvider {
         writer.writeEndDocument();
         writer.flush();
         writer.close();
+    }
+
+    private void writePointGeometry(XMLStreamWriter writer, Point point) throws XMLStreamException {
+        writer.writeStartElement("Point");
+        writer.writeStartElement("coordinates");
+        writer.writeCharacters(point.getLongitude() + "," + point.getLatitude());
+        writer.writeEndElement();
+        writer.writeEndElement();
+
+        String color = point.getString("color");
+        if (color != null) {
+            writer.writeStartElement("ExtendedData");
+            writeData(writer, "icon-color", color);
+            writer.writeEndElement();
+        }
+    }
+
+    private void writeLineGeometry(XMLStreamWriter writer, Point point, String area) throws XMLStreamException {
+        List<GeofenceGeometry.Coordinate> coordinates;
+        try {
+            coordinates = GeofencePolyline.fromWkt(area);
+        } catch (ParseException e) {
+            throw new RuntimeException(e);
+        }
+
+        writer.writeStartElement("LineString");
+        writer.writeStartElement("coordinates");
+        writer.writeCharacters(formatCoordinates(coordinates));
+        writer.writeEndElement();
+        writer.writeEndElement();
+
+        writeStyle(writer, point, false);
+    }
+
+    private void writePolygonGeometry(XMLStreamWriter writer, Point point, String area) throws XMLStreamException {
+        List<GeofenceGeometry.Coordinate> coordinates;
+        try {
+            coordinates = GeofencePolygon.fromWkt(area);
+        } catch (ParseException e) {
+            throw new RuntimeException(e);
+        }
+
+        writer.writeStartElement("Polygon");
+        writer.writeStartElement("outerBoundaryIs");
+        writer.writeStartElement("LinearRing");
+        writer.writeStartElement("coordinates");
+        writer.writeCharacters(formatCoordinates(coordinates));
+        writer.writeEndElement();
+        writer.writeEndElement();
+        writer.writeEndElement();
+        writer.writeEndElement();
+
+        writeStyle(writer, point, true);
+    }
+
+    private String formatCoordinates(List<GeofenceGeometry.Coordinate> coordinates) {
+        StringBuilder buf = new StringBuilder();
+        for (var coordinate : coordinates) {
+            if (!buf.isEmpty()) {
+                buf.append(" ");
+            }
+            buf.append(coordinate.lon()).append(",").append(coordinate.lat());
+        }
+        return buf.toString();
+    }
+
+    private void writeStyle(XMLStreamWriter writer, Point point, boolean polygon) throws XMLStreamException {
+        String color = point.getString("color");
+        boolean hasWidth = point.hasAttribute("mapLineWidth");
+        boolean hasOpacity = point.hasAttribute("mapLineOpacity");
+        if (color == null && !hasWidth && !hasOpacity) {
+            return;
+        }
+        writer.writeStartElement("ExtendedData");
+        if (color != null) {
+            if (polygon) {
+                writeData(writer, "fill", color);
+            }
+            writeData(writer, "stroke", color);
+        }
+        if (hasWidth) {
+            writeData(writer, "stroke-width", String.valueOf(point.getAttributes().get("mapLineWidth")));
+        }
+        if (hasOpacity) {
+            writeData(writer, "stroke-opacity", String.valueOf(point.getAttributes().get("mapLineOpacity")));
+        }
+        writer.writeEndElement();
+    }
+
+    private void writeData(XMLStreamWriter writer, String name, String value) throws XMLStreamException {
+        writer.writeStartElement("Data");
+        writer.writeAttribute("name", name);
+        writer.writeStartElement("value");
+        writer.writeCharacters(value);
+        writer.writeEndElement();
+        writer.writeEndElement();
     }
 
 }

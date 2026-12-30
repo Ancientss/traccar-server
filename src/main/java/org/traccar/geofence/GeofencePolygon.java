@@ -131,7 +131,7 @@ public class GeofencePolygon extends GeofenceGeometry {
         return buf.substring(0, buf.length() - 2) + "))";
     }
 
-    public List<Coordinate> fromWkt(String wkt) throws ParseException {
+    public static List<Coordinate> fromWkt(String wkt) throws ParseException {
         List<Coordinate> coordinates = new ArrayList<>();
 
         if (!wkt.startsWith("POLYGON")) {

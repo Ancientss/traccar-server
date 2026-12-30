@@ -60,4 +60,14 @@ public class Point extends ExtendedModel {
         this.longitude = longitude;
     }
 
+    private String area;
+
+    public String getArea() {
+        return area;
+    }
+
+    public void setArea(String area) {
+        this.area = area;
+    }
+
 }

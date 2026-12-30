@@ -4579,6 +4579,9 @@ components:
           type: number
           format: double
           description: Longitude in degrees
+        area:
+          type: string
+          description: Point geometry encoded as a WKT string for lines and polygons
         attributes:
           type: object
           properties: {}
