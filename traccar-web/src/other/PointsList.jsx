@@ -1,5 +1,6 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import {
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -18,12 +19,35 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 
 import CollectionActions from '../settings/components/CollectionActions';
+import SelectField from '../common/components/SelectField';
 import { useRestriction } from '../common/util/permissions';
 import { useTranslation } from '../common/components/LocalizationProvider';
+
+const DRAW_ICON_PATHS = {
+  point:
+    'm10 2c-3.3 0-6 2.7-6 6s6 9 6 9 6-5.7 6-9-2.7-6-6-6zm0 2c2.1 0 3.8 1.7 3.8 3.8 0 1.5-1.8 3.9-2.9 5.2h-1.7c-1.1-1.4-2.9-3.8-2.9-5.2-.1-2.1 1.6-3.8 3.7-3.8z',
+  line: 'm13.5 3.5c-1.4 0-2.5 1.1-2.5 2.5 0 .3 0 .6.2.9l-3.8 3.8c-.3-.1-.6-.2-.9-.2-1.4 0-2.5 1.1-2.5 2.5s1.1 2.5 2.5 2.5 2.5-1.1 2.5-2.5c0-.3 0-.6-.2-.9l3.8-3.8c.3.1.6.2.9.2 1.4 0 2.5-1.1 2.5-2.5s-1.1-2.5-2.5-2.5z',
+  polygon:
+    'm15 12.3v-4.6c.6-.3 1-1 1-1.7 0-1.1-.9-2-2-2-.7 0-1.4.4-1.7 1h-4.6c-.3-.6-1-1-1.7-1-1.1 0-2 .9-2 2 0 .7.4 1.4 1 1.7v4.6c-.6.3-1 1-1 1.7 0 1.1.9 2 2 2 .7 0 1.4-.4 1.7-1h4.6c.3.6 1 1 1.7 1 1.1 0 2-.9 2-2 0-.7-.4-1.4-1-1.7zm-8-.3v-4l1-1h4l1 1v4l-1 1h-4z',
+};
+
+const GeometryIcon = ({ area }) => {
+  const type = area?.startsWith('LINESTRING')
+    ? 'line'
+    : area?.startsWith('POLYGON')
+      ? 'polygon'
+      : 'point';
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20">
+      <path fill="currentColor" d={DRAW_ICON_PATHS[type]} />
+    </svg>
+  );
+};
 
 const PointsList = ({
   items,
   groups,
+  allGroups,
   currentGroup,
   onPointSelected,
   onReload,
@@ -32,20 +56,24 @@ const PointsList = ({
   onAddGroup,
   onRenameGroup,
   onGroupRemoved,
+  onEditPoint,
 }) => {
   const readonly = useRestriction('readonly');
   const t = useTranslation();
 
   const [dialog, setDialog] = useState();
   const [dialogName, setDialogName] = useState('');
+  const [dialogParent, setDialogParent] = useState(0);
 
   const openCreate = () => {
     setDialogName('');
+    setDialogParent(currentGroup?.id || 0);
     setDialog({});
   };
 
   const openRename = (group) => {
     setDialogName(group.name);
+    setDialogParent(group.parentGroupId || 0);
     setDialog({ group });
   };
 
@@ -53,12 +81,58 @@ const PointsList = ({
     const name = dialogName.trim();
     if (name) {
       if (dialog.group) {
-        onRenameGroup(dialog.group, name);
+        onRenameGroup(dialog.group, name, dialogParent);
       } else {
-        onAddGroup(name);
+        onAddGroup(name, dialogParent);
       }
     }
     setDialog(undefined);
+  };
+
+  const groupOptions = useMemo(() => {
+    const excluded = new Set();
+    if (dialog?.group) {
+      const collect = (groupId) => {
+        excluded.add(groupId);
+        for (const candidate of allGroups) {
+          if ((candidate.parentGroupId || 0) === groupId) {
+            collect(candidate.id);
+          }
+        }
+      };
+      collect(dialog.group.id);
+    }
+    const options = [{ id: 0, name: t('groupNoGroup') }];
+    const childrenMap = new Map();
+    for (const group of allGroups) {
+      if (excluded.has(group.id)) {
+        continue;
+      }
+      const parentGroupId = group.parentGroupId || 0;
+      if (!childrenMap.has(parentGroupId)) {
+        childrenMap.set(parentGroupId, []);
+      }
+      childrenMap.get(parentGroupId).push(group);
+    }
+    const walk = (parentGroupId) => {
+      for (const child of childrenMap.get(parentGroupId) || []) {
+        options.push(child);
+        walk(child.id);
+      }
+    };
+    walk(0);
+    return options;
+  }, [allGroups, dialog, t]);
+
+  const groupById = new Map(allGroups.map((group) => [group.id, group]));
+  const groupTitle = (group) => {
+    let depth = 0;
+    let cursor = group.parentGroupId;
+    while (cursor > 0 && depth <= allGroups.length) {
+      depth += 1;
+      cursor = groupById.get(cursor)?.parentGroupId;
+    }
+    return `${'– '.repeat(depth)}${group.name}`;
   };
 
   return (
@@ -116,11 +190,21 @@ const PointsList = ({
         {items.map((item, index) => (
           <Fragment key={item.id}>
             <ListItemButton onClick={() => onPointSelected(item.id)}>
+              <ListItemIcon>
+                <GeometryIcon area={item.area} />
+              </ListItemIcon>
               <ListItemText primary={item.name} />
               <CollectionActions
                 itemId={item.id}
-                editPath="/settings/point"
                 endpoint="points"
+                customActions={[
+                  {
+                    key: 'edit',
+                    title: t('sharedEdit'),
+                    icon: <EditIcon fontSize="small" />,
+                    handler: (id) => onEditPoint(id),
+                  },
+                ]}
                 onReload={onReload}
                 readonly={readonly}
               />
@@ -135,6 +219,7 @@ const PointsList = ({
           <TextField
             autoFocus
             fullWidth
+            sx={{ marginTop: 2 }}
             value={dialogName}
             onChange={(event) => setDialogName(event.target.value)}
             label={t('sharedName')}
@@ -144,6 +229,15 @@ const PointsList = ({
               }
             }}
           />
+          <Box sx={{ marginTop: 2 }}>
+            <SelectField
+              value={dialogParent}
+              onChange={(event) => setDialogParent(Number(event.target.value))}
+              data={groupOptions}
+              titleGetter={groupTitle}
+              label={t('pointGroupParent')}
+            />
+          </Box>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialog(undefined)} autoFocus>

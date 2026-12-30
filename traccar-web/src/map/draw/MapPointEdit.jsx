@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import Tooltip from '@mui/material/Tooltip';
 
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import MapboxDraw from './MapDraw';
 import drawTheme from './theme';
@@ -39,10 +38,9 @@ const pointToFeature = (theme, item) =>
         properties: { name: item.name },
       };
 
-const MapPointEdit = ({ onRefresh, defaultGroupId }) => {
+const MapPointEdit = ({ onRefresh, defaultGroupId, onEditPoint }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const t = useTranslation();
 
   const [items, setItems] = useState([]);
@@ -111,7 +109,7 @@ const MapPointEdit = ({ onRefresh, defaultGroupId }) => {
           body: JSON.stringify(newItem),
         });
         const item = await response.json();
-        navigate(`/settings/point/${item.id}`);
+        onEditPoint?.(item.id);
       } catch (error) {
         dispatch(messagesActions.push(error.message));
       }
@@ -119,7 +117,7 @@ const MapPointEdit = ({ onRefresh, defaultGroupId }) => {
 
     map.on('draw.create', listener);
     return () => map.off('draw.create', listener);
-  }, [dispatch, navigate, draw, t, defaultGroupId]);
+  }, [dispatch, draw, t, defaultGroupId, onEditPoint]);
 
   useEffect(() => {
     const listener = async (event) => {

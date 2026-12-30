@@ -3,6 +3,7 @@ import MapCamera from '../map/MapCamera';
 import PoiMap from '../map/main/PoiMap';
 import MapPointEdit from '../map/draw/MapPointEdit';
 import PointsList from './PointsList';
+import PointEditDialog from './PointEditDialog';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import { useAsyncTask, useCatch } from '../reactHelper';
 import MapListLayout from '../common/components/MapListLayout';
@@ -18,6 +19,7 @@ const PointsPage = () => {
   const [groups, setGroups] = useState([]);
   const [currentGroupId, setCurrentGroupId] = useState();
   const [selectedPointId, setSelectedPointId] = useState();
+  const [editingPointId, setEditingPointId] = useState();
   const selectedPoint = items.find((item) => item.id === selectedPointId);
 
   useAsyncTask(
@@ -55,48 +57,64 @@ const PointsPage = () => {
     }
   };
 
-  const addGroup = useCatch(async (name) => {
+  const addGroup = useCatch(async (name, parentGroupId) => {
     await fetchOrThrow('api/point-groups', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, parentGroupId: currentGroupId || 0 }),
+      body: JSON.stringify({ name, parentGroupId: parentGroupId || 0 }),
     });
     reload();
   });
 
-  const renameGroup = useCatch(async (group, name) => {
+  const renameGroup = useCatch(async (group, name, parentGroupId) => {
     await fetchOrThrow(`api/point-groups/${group.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...group, name }),
+      body: JSON.stringify({ ...group, name, parentGroupId: parentGroupId || 0 }),
     });
     reload();
   });
 
   return (
-    <MapListLayout
-      title={currentGroup ? currentGroup.name : t('sharedPoints')}
-      list={
-        <PointsList
-          items={levelPoints}
-          groups={levelGroups}
-          currentGroup={currentGroup}
-          onPointSelected={setSelectedPointId}
-          onReload={reload}
-          onEnterGroup={setCurrentGroupId}
-          onGoUp={goUp}
-          onAddGroup={addGroup}
-          onRenameGroup={renameGroup}
-          onGroupRemoved={handleGroupRemoved}
-        />
-      }
-    >
-      <PoiMap key={reloadKey} />
-      {!readonly && <MapPointEdit onRefresh={reload} defaultGroupId={currentGroupId} />}
-      {selectedPoint && (
-        <MapCamera latitude={selectedPoint.latitude} longitude={selectedPoint.longitude} />
-      )}
-    </MapListLayout>
+    <>
+      <MapListLayout
+        title={currentGroup ? currentGroup.name : t('sharedPoints')}
+        list={
+          <PointsList
+            items={levelPoints}
+            groups={levelGroups}
+            allGroups={groups}
+            currentGroup={currentGroup}
+            onPointSelected={setSelectedPointId}
+            onReload={reload}
+            onEnterGroup={setCurrentGroupId}
+            onGoUp={goUp}
+            onAddGroup={addGroup}
+            onRenameGroup={renameGroup}
+            onGroupRemoved={handleGroupRemoved}
+            onEditPoint={setEditingPointId}
+          />
+        }
+      >
+        <PoiMap key={reloadKey} />
+        {!readonly && (
+          <MapPointEdit
+            onRefresh={reload}
+            defaultGroupId={currentGroupId}
+            onEditPoint={setEditingPointId}
+          />
+        )}
+        {selectedPoint && (
+          <MapCamera latitude={selectedPoint.latitude} longitude={selectedPoint.longitude} />
+        )}
+      </MapListLayout>
+      <PointEditDialog
+        pointId={editingPointId}
+        groups={groups}
+        onClose={() => setEditingPointId(undefined)}
+        onReload={reload}
+      />
+    </>
   );
 };
 
