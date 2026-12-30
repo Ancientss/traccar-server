@@ -39,7 +39,7 @@ const pointToFeature = (theme, item) =>
         properties: { name: item.name },
       };
 
-const MapPointEdit = ({ onRefresh }) => {
+const MapPointEdit = ({ onRefresh, defaultGroupId }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -90,6 +90,9 @@ const MapPointEdit = ({ onRefresh }) => {
     const listener = async (event) => {
       const feature = event.features[0];
       const newItem = { name: t('sharedPoint') };
+      if (defaultGroupId) {
+        newItem.groupId = defaultGroupId;
+      }
       if (feature.geometry.type === 'Point') {
         const [longitude, latitude] = fromMapCoordinates(...feature.geometry.coordinates);
         newItem.latitude = latitude;
@@ -116,7 +119,7 @@ const MapPointEdit = ({ onRefresh }) => {
 
     map.on('draw.create', listener);
     return () => map.off('draw.create', listener);
-  }, [dispatch, navigate, draw, t]);
+  }, [dispatch, navigate, draw, t, defaultGroupId]);
 
   useEffect(() => {
     const listener = async (event) => {

@@ -4,7 +4,7 @@ import PoiMap from '../map/main/PoiMap';
 import MapPointEdit from '../map/draw/MapPointEdit';
 import PointsList from './PointsList';
 import { useTranslation } from '../common/components/LocalizationProvider';
-import { useAsyncTask } from '../reactHelper';
+import { useAsyncTask, useCatch } from '../reactHelper';
 import MapListLayout from '../common/components/MapListLayout';
 import { useRestriction } from '../common/util/permissions';
 import fetchOrThrow from '../common/util/fetchOrThrow';
@@ -15,25 +15,84 @@ const PointsPage = () => {
 
   const [reloadKey, reload] = useReducer((key) => key + 1, 0);
   const [items, setItems] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [currentGroupId, setCurrentGroupId] = useState();
   const [selectedPointId, setSelectedPointId] = useState();
   const selectedPoint = items.find((item) => item.id === selectedPointId);
 
   useAsyncTask(
     async ({ signal }) => {
       void reloadKey;
-      const response = await fetchOrThrow('api/points', { signal });
-      setItems(await response.json());
+      const [pointsResponse, groupsResponse] = await Promise.all([
+        fetchOrThrow('api/points', { signal }),
+        fetchOrThrow('api/point-groups', { signal }),
+      ]);
+      setItems(await pointsResponse.json());
+      setGroups(await groupsResponse.json());
     },
     [reloadKey],
   );
 
+  const currentGroup = groups.find((group) => group.id === currentGroupId);
+  const levelGroups = groups.filter(
+    (group) => (group.parentGroupId || 0) === (currentGroupId || 0),
+  );
+  const levelPoints = items.filter((item) => (item.groupId || 0) === (currentGroupId || 0));
+
+  const goUp = () => {
+    const parentGroupId = currentGroup?.parentGroupId;
+    setCurrentGroupId(parentGroupId > 0 ? parentGroupId : undefined);
+  };
+
+  const handleGroupRemoved = (group) => {
+    let cursor = currentGroupId;
+    while (cursor) {
+      if (cursor === group.id) {
+        setCurrentGroupId(group.parentGroupId > 0 ? group.parentGroupId : undefined);
+        return;
+      }
+      cursor = groups.find((candidate) => candidate.id === cursor)?.parentGroupId;
+    }
+  };
+
+  const addGroup = useCatch(async (name) => {
+    await fetchOrThrow('api/point-groups', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, parentGroupId: currentGroupId || 0 }),
+    });
+    reload();
+  });
+
+  const renameGroup = useCatch(async (group, name) => {
+    await fetchOrThrow(`api/point-groups/${group.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...group, name }),
+    });
+    reload();
+  });
+
   return (
     <MapListLayout
-      title={t('sharedPoints')}
-      list={<PointsList items={items} onPointSelected={setSelectedPointId} onReload={reload} />}
+      title={currentGroup ? currentGroup.name : t('sharedPoints')}
+      list={
+        <PointsList
+          items={levelPoints}
+          groups={levelGroups}
+          currentGroup={currentGroup}
+          onPointSelected={setSelectedPointId}
+          onReload={reload}
+          onEnterGroup={setCurrentGroupId}
+          onGoUp={goUp}
+          onAddGroup={addGroup}
+          onRenameGroup={renameGroup}
+          onGroupRemoved={handleGroupRemoved}
+        />
+      }
     >
       <PoiMap key={reloadKey} />
-      {!readonly && <MapPointEdit onRefresh={reload} />}
+      {!readonly && <MapPointEdit onRefresh={reload} defaultGroupId={currentGroupId} />}
       {selectedPoint && (
         <MapCamera latitude={selectedPoint.latitude} longitude={selectedPoint.longitude} />
       )}

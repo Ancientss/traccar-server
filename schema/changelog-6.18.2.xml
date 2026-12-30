@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-6.18.2">
+
+  <changeSet author="author" id="changelog-6.18.2">
+
+    <createTable tableName="tc_point_groups">
+      <column autoIncrement="true" name="id" type="BIGINT">
+        <constraints primaryKey="true" />
+      </column>
+      <column name="name" type="VARCHAR(128)">
+        <constraints nullable="false" />
+      </column>
+      <column name="parentgroupid" type="BIGINT" />
+      <column name="attributes" type="VARCHAR(4000)">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+
+    <createTable tableName="tc_user_pointgroup">
+      <column name="userid" type="INT">
+        <constraints nullable="false" />
+      </column>
+      <column name="pointgroupid" type="BIGINT">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+
+    <addForeignKeyConstraint baseTableName="tc_user_pointgroup" baseColumnNames="userid" constraintName="fk_user_pointgroup_userid" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="tc_users" />
+    <addForeignKeyConstraint baseTableName="tc_user_pointgroup" baseColumnNames="pointgroupid" constraintName="fk_user_pointgroup_pointgroupid" onDelete="CASCADE" referencedColumnNames="id" referencedTableName="tc_point_groups" />
+
+    <sql>ALTER TABLE tc_points ADD COLUMN groupid BIGINT AFTER area</sql>
+
+  </changeSet>
+
+</databaseChangeLog>
