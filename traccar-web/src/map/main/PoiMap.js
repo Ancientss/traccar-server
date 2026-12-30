@@ -137,12 +137,12 @@ const PoiMap = () => {
         metadata: { 'traccar:title': t('mapPoiLayer') },
         layout: {
           'text-field': '{name}',
-          'text-variable-anchor': ['bottom'],
+          'text-anchor': 'bottom',
           'text-radial-offset': [
             'case',
             ['has', 'iconHeight'],
             ['+', ['/', ['get', 'iconHeight'], 24], 0.25],
-            0.5,
+            0.75,
           ],
           'text-font': findFonts(map),
           'text-size': 12,

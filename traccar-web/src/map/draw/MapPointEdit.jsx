@@ -8,7 +8,6 @@ import MapboxDraw from './MapDraw';
 import drawTheme from './theme';
 import { map } from '../core/MapView';
 import {
-  findFonts,
   geofenceToFeature,
   geometryToArea,
   fromMapCoordinates,
@@ -61,23 +60,7 @@ const MapPointEdit = ({ onRefresh }) => {
           trash: true,
         },
         userProperties: true,
-        styles: [
-          ...drawTheme,
-          {
-            id: 'gl-draw-title',
-            type: 'symbol',
-            filter: ['all'],
-            layout: {
-              'text-field': '{user_name}',
-              'text-font': findFonts(map),
-              'text-size': 12,
-            },
-            paint: {
-              'text-halo-color': 'white',
-              'text-halo-width': 1,
-            },
-          },
-        ],
+        styles: drawTheme,
       }),
     [],
   );
