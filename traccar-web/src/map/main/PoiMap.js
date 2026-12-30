@@ -101,6 +101,26 @@ const PoiMap = () => {
         },
       },
       {
+        key: 'line',
+        type: 'line',
+        metadata: { 'traccar:title': t('mapPoiLayer') },
+        paint: {
+          'line-color': ['coalesce', ['get', 'stroke'], theme.palette.geometry.main],
+          'line-width': [
+            'case',
+            ['has', 'stroke-width'],
+            ['to-number', ['get', 'stroke-width']],
+            2,
+          ],
+          'line-opacity': [
+            'case',
+            ['has', 'stroke-opacity'],
+            ['to-number', ['get', 'stroke-opacity']],
+            1,
+          ],
+        },
+      },
+      {
         key: 'point',
         type: 'circle',
         filter: [
@@ -112,16 +132,6 @@ const PoiMap = () => {
         paint: {
           'circle-radius': 5,
           'circle-color': ['coalesce', ['get', 'icon-color'], theme.palette.geometry.main],
-        },
-      },
-      {
-        key: 'line',
-        type: 'line',
-        metadata: { 'traccar:title': t('mapPoiLayer') },
-        paint: {
-          'line-color': ['coalesce', ['get', 'stroke'], theme.palette.geometry.main],
-          'line-width': ['coalesce', ['get', 'stroke-width'], 2],
-          'line-opacity': ['coalesce', ['get', 'stroke-opacity'], 1],
         },
       },
       {
