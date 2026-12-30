@@ -103,7 +103,11 @@ const PoiMap = () => {
       {
         key: 'point',
         type: 'circle',
-        filter: ['!has', 'iconImage'],
+        filter: [
+          'all',
+          ['!', ['has', 'iconImage']],
+          ['in', ['geometry-type'], ['literal', ['Point', 'MultiPoint']]],
+        ],
         metadata: { 'traccar:title': t('mapPoiLayer') },
         paint: {
           'circle-radius': 5,
