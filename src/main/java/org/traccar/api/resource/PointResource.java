@@ -17,12 +17,17 @@ package org.traccar.api.resource;
 
 import org.traccar.api.SimpleObjectResource;
 import org.traccar.model.Point;
+import org.traccar.model.PointGroup;
 import org.traccar.reports.KmlExportProvider;
 import org.traccar.storage.StorageException;
+import org.traccar.storage.query.Columns;
+import org.traccar.storage.query.Condition;
+import org.traccar.storage.query.Request;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.WebApplicationException;
@@ -42,6 +47,19 @@ public class PointResource extends SimpleObjectResource<Point> {
 
     public PointResource() {
         super(Point.class, "name", List.of("name"));
+    }
+
+    @Override
+    @POST
+    public Response add(Point entity) throws Exception {
+        if (entity.getGroupId() > 0) {
+            PointGroup group = storage.getObject(PointGroup.class, new Request(
+                    new Columns.Include("visible"), new Condition.Equals("id", entity.getGroupId())));
+            if (group != null) {
+                entity.setVisible(group.getVisible());
+            }
+        }
+        return super.add(entity);
     }
 
     @Path("kml")

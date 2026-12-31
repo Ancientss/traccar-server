@@ -40,4 +40,14 @@ public class PointGroup extends ExtendedModel {
         this.parentGroupId = parentGroupId;
     }
 
+    private boolean visible = true;
+
+    public boolean getVisible() {
+        return visible;
+    }
+
+    public void setVisible(boolean visible) {
+        this.visible = visible;
+    }
+
 }

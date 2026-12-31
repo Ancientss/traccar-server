@@ -7,16 +7,20 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  IconButton,
   List,
   ListItemButton,
   ListItemIcon,
   ListItemText,
   TextField,
+  Tooltip,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import FolderIcon from '@mui/icons-material/Folder';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 
 import CollectionActions from '../settings/components/CollectionActions';
 import SelectField from '../common/components/SelectField';
@@ -56,6 +60,8 @@ const PointsList = ({
   onAddGroup,
   onRenameGroup,
   onGroupRemoved,
+  onToggleGroup,
+  onTogglePoint,
   onEditPoint,
 }) => {
   const readonly = useRestriction('readonly');
@@ -163,7 +169,14 @@ const PointsList = ({
               </ListItemIcon>
               <ListItemText primary={group.name} />
               {!readonly && (
-                <span onClick={(event) => event.stopPropagation()}>
+                <span onClick={(event) => event.stopPropagation()} style={{ display: 'flex', alignItems: 'center' }}>
+                  <Tooltip title={group.visible ? t('sharedHide') : t('sharedShow')}>
+                    <IconButton size="small" onClick={() => onToggleGroup(group)}>
+                      {group.visible
+                        ? <VisibilityIcon fontSize="small" />
+                        : <VisibilityOffIcon fontSize="small" />}
+                    </IconButton>
+                  </Tooltip>
                   <CollectionActions
                     itemId={group.id}
                     endpoint="point-groups"
@@ -194,6 +207,17 @@ const PointsList = ({
                 <GeometryIcon area={item.area} />
               </ListItemIcon>
               <ListItemText primary={item.name} />
+              {!readonly && (
+                <span onClick={(event) => event.stopPropagation()}>
+                  <Tooltip title={item.visible ? t('sharedHide') : t('sharedShow')}>
+                    <IconButton size="small" onClick={() => onTogglePoint(item)}>
+                      {item.visible
+                        ? <VisibilityIcon fontSize="small" />
+                        : <VisibilityOffIcon fontSize="small" />}
+                    </IconButton>
+                  </Tooltip>
+                </span>
+              )}
               <CollectionActions
                 itemId={item.id}
                 endpoint="points"

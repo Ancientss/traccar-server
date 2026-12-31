@@ -166,9 +166,14 @@ public class KmlExportProvider {
         writer.writeEndElement();
 
         String color = point.getString("color");
-        if (color != null) {
+        if (color != null || !point.getVisible()) {
             writer.writeStartElement("ExtendedData");
-            writeData(writer, "icon-color", color);
+            if (color != null) {
+                writeData(writer, "icon-color", color);
+            }
+            if (!point.getVisible()) {
+                writeData(writer, "hidden", "true");
+            }
             writer.writeEndElement();
         }
     }
@@ -226,7 +231,7 @@ public class KmlExportProvider {
         String color = point.getString("color");
         boolean hasWidth = point.hasAttribute("mapLineWidth");
         boolean hasOpacity = point.hasAttribute("mapLineOpacity");
-        if (color == null && !hasWidth && !hasOpacity) {
+        if (color == null && !hasWidth && !hasOpacity && point.getVisible()) {
             return;
         }
         writer.writeStartElement("ExtendedData");
@@ -241,6 +246,9 @@ public class KmlExportProvider {
         }
         if (hasOpacity) {
             writeData(writer, "stroke-opacity", String.valueOf(point.getAttributes().get("mapLineOpacity")));
+        }
+        if (!point.getVisible()) {
+            writeData(writer, "hidden", "true");
         }
         writer.writeEndElement();
     }

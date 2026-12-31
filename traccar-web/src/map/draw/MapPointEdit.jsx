@@ -168,9 +168,11 @@ const MapPointEdit = ({ onRefresh, defaultGroupId, onEditPoint }) => {
 
   useEffect(() => {
     draw.deleteAll();
-    items.forEach((item) => {
-      draw.add(pointToFeature(theme, item));
-    });
+    items
+      .filter((item) => item.visible)
+      .forEach((item) => {
+        draw.add(pointToFeature(theme, item));
+      });
   }, [items, draw, theme]);
 
   return (

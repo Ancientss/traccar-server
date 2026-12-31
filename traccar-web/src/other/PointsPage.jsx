@@ -75,6 +75,24 @@ const PointsPage = () => {
     reload();
   });
 
+  const toggleGroup = useCatch(async (group) => {
+    await fetchOrThrow(`api/point-groups/${group.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...group, visible: !group.visible }),
+    });
+    reload();
+  });
+
+  const togglePoint = useCatch(async (item) => {
+    await fetchOrThrow(`api/points/${item.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...item, visible: !item.visible }),
+    });
+    reload();
+  });
+
   return (
     <>
       <MapListLayout
@@ -92,11 +110,13 @@ const PointsPage = () => {
             onAddGroup={addGroup}
             onRenameGroup={renameGroup}
             onGroupRemoved={handleGroupRemoved}
+            onToggleGroup={toggleGroup}
+            onTogglePoint={togglePoint}
             onEditPoint={setEditingPointId}
           />
         }
       >
-        <PoiMap key={reloadKey} />
+        <PoiMap key={reloadKey} showHiddenLines />
         {!readonly && (
           <MapPointEdit
             onRefresh={reload}

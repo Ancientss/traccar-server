@@ -32,8 +32,12 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Path("point-groups")
@@ -49,6 +53,13 @@ public class PointGroupResource extends SimpleObjectResource<PointGroup> {
     @POST
     public Response add(PointGroup entity) throws Exception {
         checkParent(entity.getParentGroupId(), 0);
+        if (entity.getParentGroupId() > 0) {
+            PointGroup parent = storage.getObject(PointGroup.class, new Request(
+                    new Columns.Include("visible"), new Condition.Equals("id", entity.getParentGroupId())));
+            if (parent != null) {
+                entity.setVisible(parent.getVisible());
+            }
+        }
         return super.add(entity);
     }
 
@@ -57,7 +68,43 @@ public class PointGroupResource extends SimpleObjectResource<PointGroup> {
     @PUT
     public Response update(PointGroup entity) throws Exception {
         checkParent(entity.getParentGroupId(), entity.getId());
-        return super.update(entity);
+        PointGroup before = storage.getObject(PointGroup.class, new Request(
+                new Columns.Include("visible"), new Condition.Equals("id", entity.getId())));
+        Response response = super.update(entity);
+        if (before != null && before.getVisible() != entity.getVisible()) {
+            cascadeVisible(entity.getId(), entity.getVisible());
+        }
+        return response;
+    }
+
+    private void cascadeVisible(long groupId, boolean visible) throws StorageException {
+        List<PointGroup> allGroups;
+        try (var groups = storage.getObjectsStream(PointGroup.class, new Request(new Columns.All()))) {
+            allGroups = groups.toList();
+        }
+        Map<Long, List<PointGroup>> children = new HashMap<>();
+        for (PointGroup group : allGroups) {
+            children.computeIfAbsent(group.getParentGroupId(), key -> new ArrayList<>()).add(group);
+        }
+        Set<Long> descendantIds = new HashSet<>();
+        List<PointGroup> queue = new ArrayList<>(children.getOrDefault(groupId, List.of()));
+        for (int i = 0; i < queue.size(); i++) {
+            PointGroup child = queue.get(i);
+            descendantIds.add(child.getId());
+            child.setVisible(visible);
+            storage.updateObject(child, new Request(
+                    new Columns.Include("visible"), new Condition.Equals("id", child.getId())));
+            queue.addAll(children.getOrDefault(child.getId(), List.of()));
+        }
+        try (var points = storage.getObjectsStream(Point.class, new Request(new Columns.All()))) {
+            for (Point point : points.toList()) {
+                if (point.getGroupId() == groupId || descendantIds.contains(point.getGroupId())) {
+                    point.setVisible(visible);
+                    storage.updateObject(point, new Request(
+                            new Columns.Include("visible"), new Condition.Equals("id", point.getId())));
+                }
+            }
+        }
     }
 
     @Override

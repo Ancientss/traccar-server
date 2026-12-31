@@ -40,7 +40,7 @@ const resolveIcon = async (href, baseUrl, signal) => {
 
 const isPoint = (feature) => ['Point', 'MultiPoint'].includes(feature.geometry?.type);
 
-const PoiMap = () => {
+const PoiMap = ({ showHiddenLines }) => {
   const theme = useTheme();
   const t = useTranslation();
 
@@ -93,7 +93,7 @@ const PoiMap = () => {
       {
         key: 'fill',
         type: 'fill',
-        filter: ['==', '$type', 'Polygon'],
+        filter: ['all', ['==', '$type', 'Polygon'], ['!', ['has', 'hidden']]],
         metadata: { 'traccar:title': t('mapPoiLayer') },
         paint: {
           'fill-color': ['coalesce', ['get', 'fill'], theme.palette.geometry.main],
@@ -103,6 +103,7 @@ const PoiMap = () => {
       {
         key: 'line',
         type: 'line',
+        filter: ['!', ['has', 'hidden']],
         metadata: { 'traccar:title': t('mapPoiLayer') },
         paint: {
           'line-color': ['coalesce', ['get', 'stroke'], theme.palette.geometry.main],
@@ -120,12 +121,39 @@ const PoiMap = () => {
           ],
         },
       },
+      ...(showHiddenLines
+        ? [
+            {
+              key: 'line-hidden',
+              type: 'line',
+              filter: ['has', 'hidden'],
+              metadata: { 'traccar:title': t('mapPoiLayer') },
+              paint: {
+                'line-color': ['coalesce', ['get', 'stroke'], theme.palette.geometry.main],
+                'line-width': [
+                  'case',
+                  ['has', 'stroke-width'],
+                  ['to-number', ['get', 'stroke-width']],
+                  2,
+                ],
+                'line-opacity': [
+                  'case',
+                  ['has', 'stroke-opacity'],
+                  ['to-number', ['get', 'stroke-opacity']],
+                  1,
+                ],
+                'line-dasharray': [2, 2],
+              },
+            },
+          ]
+        : []),
       {
         key: 'point',
         type: 'circle',
         filter: [
           'all',
           ['!', ['has', 'iconImage']],
+          ['!', ['has', 'hidden']],
           ['in', ['geometry-type'], ['literal', ['Point', 'MultiPoint']]],
         ],
         metadata: { 'traccar:title': t('mapPoiLayer') },
@@ -137,7 +165,7 @@ const PoiMap = () => {
       {
         key: 'icon',
         type: 'symbol',
-        filter: ['has', 'iconImage'],
+        filter: ['all', ['has', 'iconImage'], ['!', ['has', 'hidden']]],
         metadata: { 'traccar:title': t('mapPoiLayer') },
         layout: {
           'icon-image': ['get', 'iconImage'],
@@ -148,6 +176,7 @@ const PoiMap = () => {
       {
         key: 'title',
         type: 'symbol',
+        filter: ['!', ['has', 'hidden']],
         metadata: { 'traccar:title': t('mapPoiLayer') },
         layout: {
           'text-field': '{name}',
@@ -167,7 +196,7 @@ const PoiMap = () => {
         },
       },
     ],
-    layersDeps: [t, theme.palette.geometry.main],
+    layersDeps: [t, theme.palette.geometry.main, showHiddenLines],
     data,
     dataDeps: [data],
   });

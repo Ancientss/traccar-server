@@ -37,4 +37,11 @@
 
   </changeSet>
 
+  <changeSet author="author" id="changelog-6.18.2-visible">
+
+    <sql>ALTER TABLE tc_points ADD COLUMN visible BOOLEAN NOT NULL DEFAULT TRUE AFTER groupid</sql>
+    <sql>ALTER TABLE tc_point_groups ADD COLUMN visible BOOLEAN NOT NULL DEFAULT TRUE AFTER parentgroupid</sql>
+
+  </changeSet>
+
 </databaseChangeLog>
