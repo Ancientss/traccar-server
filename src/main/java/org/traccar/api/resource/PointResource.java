@@ -21,7 +21,6 @@ import org.traccar.model.PointGroup;
 import org.traccar.reports.KmlExportProvider;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
-import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
 
 import jakarta.inject.Inject;
@@ -34,7 +33,11 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import javax.xml.stream.XMLStreamException;
 
 @Path("points")
@@ -53,13 +56,42 @@ public class PointResource extends SimpleObjectResource<Point> {
     @POST
     public Response add(Point entity) throws Exception {
         if (entity.getGroupId() > 0) {
-            PointGroup group = storage.getObject(PointGroup.class, new Request(
-                    new Columns.Include("visible"), new Condition.Equals("id", entity.getGroupId())));
+            Map<Long, PointGroup> groups = loadPointGroups();
+            PointGroup group = groups.get(entity.getGroupId());
             if (group != null) {
                 entity.setVisible(group.getVisible());
+                entity.setContent(mergeAncestorsContent(groups, entity.getGroupId(), entity.getContent()));
             }
         }
         return super.add(entity);
+    }
+
+    private Map<Long, PointGroup> loadPointGroups() throws StorageException {
+        try (var groups = storage.getObjectsStream(PointGroup.class, new Request(new Columns.All()))) {
+            return groups.collect(Collectors.toMap(PointGroup::getId, group -> group));
+        }
+    }
+
+    private Map<String, Object> mergeAncestorsContent(
+            Map<Long, PointGroup> groups, long groupId, Map<String, Object> own) {
+        List<PointGroup> chain = new ArrayList<>();
+        long cursor = groupId;
+        while (cursor > 0 && chain.size() <= groups.size()) {
+            PointGroup group = groups.get(cursor);
+            if (group == null) {
+                break;
+            }
+            chain.add(group);
+            cursor = group.getParentGroupId();
+        }
+        Map<String, Object> merged = new HashMap<>();
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            if (chain.get(i).getContent() != null) {
+                merged.putAll(chain.get(i).getContent());
+            }
+        }
+        merged.putAll(own);
+        return merged;
     }
 
     @Path("kml")

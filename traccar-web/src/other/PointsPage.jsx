@@ -57,20 +57,20 @@ const PointsPage = () => {
     }
   };
 
-  const addGroup = useCatch(async (name, parentGroupId) => {
+  const addGroup = useCatch(async (name, parentGroupId, content) => {
     await fetchOrThrow('api/point-groups', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, parentGroupId: parentGroupId || 0 }),
+      body: JSON.stringify({ name, parentGroupId: parentGroupId || 0, content }),
     });
     reload();
   });
 
-  const renameGroup = useCatch(async (group, name, parentGroupId) => {
+  const renameGroup = useCatch(async (group, name, parentGroupId, content) => {
     await fetchOrThrow(`api/point-groups/${group.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...group, name, parentGroupId: parentGroupId || 0 }),
+      body: JSON.stringify({ ...group, name, parentGroupId: parentGroupId || 0, content }),
     });
     reload();
   });

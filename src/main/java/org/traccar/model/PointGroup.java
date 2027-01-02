@@ -16,6 +16,8 @@
 package org.traccar.model;
 
 import org.traccar.storage.StorageName;
+import java.util.HashMap;
+import java.util.Map;
 
 @StorageName("tc_point_groups")
 public class PointGroup extends ExtendedModel {
@@ -48,6 +50,16 @@ public class PointGroup extends ExtendedModel {
 
     public void setVisible(boolean visible) {
         this.visible = visible;
+    }
+
+    private Map<String, Object> content = new HashMap<>();
+
+    public Map<String, Object> getContent() {
+        return content;
+    }
+
+    public void setContent(Map<String, Object> content) {
+        this.content = content != null ? content : new HashMap<>();
     }
 
 }

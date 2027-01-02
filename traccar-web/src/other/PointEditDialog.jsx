@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 
 import EditAttributesAccordion from '../settings/components/EditAttributesAccordion';
+import EditContentAccordion from '../settings/components/EditContentAccordion';
 import SelectField from '../common/components/SelectField';
 import usePointAttributes from '../common/attributes/usePointAttributes';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -109,6 +110,12 @@ const PointEditDialog = ({ pointId, groups, onClose, onReload }) => {
                 attributes={item.attributes}
                 setAttributes={(attributes) => setItem({ ...item, attributes })}
                 definitions={pointAttributes}
+              />
+            </Box>
+            <Box sx={{ marginTop: 2 }}>
+              <EditContentAccordion
+                content={item.content}
+                setContent={(content) => setItem({ ...item, content })}
               />
             </Box>
           </>

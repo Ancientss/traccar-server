@@ -23,6 +23,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 
 import CollectionActions from '../settings/components/CollectionActions';
+import EditContentAccordion from '../settings/components/EditContentAccordion';
 import SelectField from '../common/components/SelectField';
 import { useRestriction } from '../common/util/permissions';
 import { useTranslation } from '../common/components/LocalizationProvider';
@@ -70,16 +71,19 @@ const PointsList = ({
   const [dialog, setDialog] = useState();
   const [dialogName, setDialogName] = useState('');
   const [dialogParent, setDialogParent] = useState(0);
+  const [dialogContent, setDialogContent] = useState({});
 
   const openCreate = () => {
     setDialogName('');
     setDialogParent(currentGroup?.id || 0);
+    setDialogContent(mergedParentContent(currentGroup?.id || 0));
     setDialog({});
   };
 
   const openRename = (group) => {
     setDialogName(group.name);
     setDialogParent(group.parentGroupId || 0);
+    setDialogContent({ ...(group.content || {}) });
     setDialog({ group });
   };
 
@@ -87,9 +91,9 @@ const PointsList = ({
     const name = dialogName.trim();
     if (name) {
       if (dialog.group) {
-        onRenameGroup(dialog.group, name, dialogParent);
+        onRenameGroup(dialog.group, name, dialogParent, dialogContent);
       } else {
-        onAddGroup(name, dialogParent);
+        onAddGroup(name, dialogParent, dialogContent);
       }
     }
     setDialog(undefined);
@@ -139,6 +143,24 @@ const PointsList = ({
       cursor = groupById.get(cursor)?.parentGroupId;
     }
     return `${'– '.repeat(depth)}${group.name}`;
+  };
+
+  const mergedParentContent = (parentGroupId) => {
+    const chain = [];
+    let cursor = parentGroupId;
+    while (cursor > 0 && chain.length <= allGroups.length) {
+      const group = groupById.get(cursor);
+      if (!group) {
+        break;
+      }
+      chain.push(group);
+      cursor = group.parentGroupId || 0;
+    }
+    const merged = {};
+    for (let i = chain.length - 1; i >= 0; i--) {
+      Object.assign(merged, chain[i].content || {});
+    }
+    return merged;
   };
 
   return (
@@ -261,6 +283,9 @@ const PointsList = ({
               titleGetter={groupTitle}
               label={t('pointGroupParent')}
             />
+          </Box>
+          <Box sx={{ marginTop: 2 }}>
+            <EditContentAccordion content={dialogContent} setContent={setDialogContent} />
           </Box>
         </DialogContent>
         <DialogActions>
